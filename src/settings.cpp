@@ -24,8 +24,8 @@ public:
 class MySliderSettingNode : public SettingNodeV3 {
 protected:
     Slider* m_slider;
-    CCMenuItemSpriteExtra* m_button;
-    CCMenu* m_menu;
+    Button* m_button;
+    CCNode* m_menu;
     short m_lastUpdateId;
 
     bool init(std::shared_ptr<MySliderSetting> setting, float width) {
@@ -48,8 +48,9 @@ protected:
         // button
         auto m_buttonSprite = ButtonSprite::createWithSpriteFrameName("GJ_updateBtn_001.png");
         m_buttonSprite->setScale(.5f);
-        m_button = CCMenuItemSpriteExtra::create(m_buttonSprite, this, 
-            menu_selector(MySliderSettingNode::onRefreshButton));
+        // m_button = CCMenuItemSpriteExtra::create(m_buttonSprite, this, 
+        //     menu_selector(MySliderSettingNode::onRefreshButton));
+        m_button = Button::createWithNode(m_buttonSprite, [this](auto){onRefreshButton(nullptr);});
         m_menu->addChildAtPosition(m_button, Anchor::Left);
 
         m_menu->updateLayout();

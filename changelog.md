@@ -1,3 +1,6 @@
+# 1.1.11
+- GD 2.2091 support
+
 # 1.1.10
 - fix broken texture z-ordering
 

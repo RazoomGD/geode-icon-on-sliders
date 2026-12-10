@@ -11,7 +11,7 @@ using namespace geode::prelude;
 #define USER_OBJ_ID "IOS_obj"
 
 #define MORE_ICONS_EVENTS
-#include <hiimjustin000.more_icons/include/MoreIcons.hpp>
+#include <hiimjustin000.more_icons/MoreIcons.hpp>
 
 
 // more icons support
@@ -42,7 +42,7 @@ struct {
 		IconType m_iconType;
 		bool m_affectEditorSlider;
 		bool m_affectTriggerSliders;
-		bool m_animate;
+		bool m_animated;
 		int m_glowMode; // 1 - default, 2 - on touch, 3 - force
 		bool m_lightenOnTouch;
 		float m_animStrength;
@@ -50,13 +50,9 @@ struct {
 
 		short m_updateId = 1; // needed for slider preview in settings
 
-		bool isAnimated() {
-			return m_animate && (m_iconType != IconType::Wave);
-		}
-
 		void update() {
 			m_isEnabled = Mod::get()->getSettingValue<bool>("is-enabled");
-			m_animate = Mod::get()->getSettingValue<bool>("animate");
+			m_animated = Mod::get()->getSettingValue<bool>("animate");
 			m_lightenOnTouch = Mod::get()->getSettingValue<bool>("lighten-touch");
 			m_affectEditorSlider = Mod::get()->getSettingValue<bool>("affect-editor-slider");
 			m_affectTriggerSliders = Mod::get()->getSettingValue<bool>("affect-trigger-sliders");
@@ -202,6 +198,7 @@ SimplePlayer* getPlayerFrame(IconType type, bool forceGlow, bool forceNoGlow, bo
 			case IconType::Ship: {posCube = ccp(0,5); posVehicle = ccp(0,-5); scaleCube = 0.55; break;}
 			case IconType::Ufo: {posCube = ccp(0,5); posVehicle = ccp(0,0); scaleCube = 0.55; break;}
 			case IconType::Jetpack: {posCube = ccp(6,4); posVehicle = ccp(0,0); scaleCube = 0.6; break;}
+			default: break;
 		}
 		if (auto glowSpr = player->m_outlineSprite) {
 			CCPoint textureOffset = glowSpr->getParent()->getPosition();
@@ -264,6 +261,18 @@ class $modify(MySlider, Slider) {
 		m_fields->m_onMoveImage = player2;
 		m_fields->m_icon = GLOBAL.m_settings.m_iconType;
 		m_fields->m_onMoveBaseNode = node2;
+
+		base->setID("thumb-1"_spr);
+		base2->setID("thumb-2"_spr);
+
+		this->retain();
+		queueInMainThread([this, thumb]{
+			if (thumb->m_vertical && m_fields->m_icon == IconType::Wave) {
+				m_fields->m_onMoveImage->setRotation(-90);
+				m_fields->m_staticImage->setRotation(-90);
+			}
+			this->release();
+		});
 	}
 
 	void fixSliderIfSquashed(const char* grooveTexture) {
@@ -282,6 +291,7 @@ class $modify(MySlider, Slider) {
 				newGroove->setScaledContentSize(desiredSize + ccp(2, 0));
 				addChild(newGroove);
 				newGroove->setPosition(m_groove->getPosition());
+				newGroove->setRotation(m_groove->getRotation());
 				newGroove->setZOrder(-1);
 				newGroove->setID("groove"_spr);
 				m_groove->setOpacity(0);
@@ -291,20 +301,26 @@ class $modify(MySlider, Slider) {
 		});
 	}
 
-	// p2 - ???, p3 - groove texture, p4 - static texture, p5 - selected texture, p6 - scale
-	$override
-	bool init(CCNode *p0, SEL_MenuHandler p1, const char *p2, const char *p3, const char *p4, const char *p5, float p6) {
-		if (!Slider::init(p0, p1, p2, p3, p4, p5, p6)) return false;
 
-		if (!GLOBAL.m_settings.m_isEnabled) return true;
+	// p2 - ???, p3 - groove texture, p4 - static thumb texture, p5 - selected thumb texture, p6 - scale
+	static Slider* create(CCNode *p0, SEL_MenuHandler p1, const char *p2, const char *p3, const char *p4, const char *p5, float p6) {
+		
+		// init was inlined in 2.2091 so hook create() now
+		// bool init(CCNode *p0, SEL_MenuHandler p1, const char *p2, const char *p3, const char *p4, const char *p5, float p6) {
+		// if (!Slider::init(p0, p1, p2, p3, p4, p5, p6)) return false;
+		
+		auto ret = modify_cast<MySlider*>(Slider::create(p0, p1, p2, p3, p4, p5, p6));
+		if (!ret) return nullptr;
 
-		if(GameManager::sharedState()->m_levelEditorLayer != nullptr) {
+		if (!GLOBAL.m_settings.m_isEnabled) return ret;
+
+		if (GameManager::sharedState()->m_levelEditorLayer != nullptr) {
 			// we are in the editor now
 			if (p4 != 0) {
 				if (std::strcmp(p4, "sliderthumb.png") == 0) {
 					// this is trigger slider
 					if (GLOBAL.m_settings.m_affectTriggerSliders) {
-						m_fields->m_isAffected = true;
+						ret->m_fields->m_isAffected = true;
 					}
 				} else if (std::strcmp(p4, "GJ_colorThumbBtn.png") == 0) {
 					// this is color slider
@@ -312,7 +328,7 @@ class $modify(MySlider, Slider) {
 				} else if (std::strcmp(p4, "GJ_moveBtn.png") == 0) {
 					// this is position slider
 					if (GLOBAL.m_settings.m_affectEditorSlider) {
-						m_fields->m_isAffected = true;
+						ret->m_fields->m_isAffected = true;
 					}
 				} else {
 					// what!?
@@ -320,32 +336,32 @@ class $modify(MySlider, Slider) {
 			}
 		} else {
 			// we are not in the editor now
-			m_fields->m_isAffected = true;
+			ret->m_fields->m_isAffected = true;
 		}
 
-		if (m_fields->m_isAffected) {
-			upgradeSlider();
+		if (ret->m_fields->m_isAffected) {
+			ret->upgradeSlider();
 			if (GLOBAL.m_settings.m_fixSquishedSliders) {
-				fixSliderIfSquashed(p3);
+				ret->fixSliderIfSquashed(p3);
 			}
 		}
 
 		// replace selector if this slider needs to be animated
-		if (GLOBAL.m_settings.isAnimated() && m_fields->m_isAffected) {
-			auto thumb = getThumb();
-			auto sliderInfo = new SliderInfo(thumb->m_pfnSelector, this);
+		if (GLOBAL.m_settings.m_animated && ret->m_fields->m_isAffected) {
+			auto thumb = ret->getThumb();
+			auto sliderInfo = new SliderInfo(thumb->m_pfnSelector, ret);
 			thumb->setUserObject(USER_OBJ_ID, sliderInfo);
 			thumb->m_pfnSelector = menu_selector(MySlider::onMoveAnimate);
 		}
 		
-		return true;
+		return ret;
 	}
 
 	// this is called on initial slider setup or when something changes slider value
 	$override
 	void setValue(float val) {
 		Slider::setValue(val);
-		if (GLOBAL.m_settings.isAnimated() && m_fields->m_isAffected) {
+		if (GLOBAL.m_settings.m_animated && m_fields->m_isAffected) {
 			setAnimation(this, getThumb(), MoveState::None);
 		}
 	}
@@ -374,6 +390,9 @@ class $modify(MySlider, Slider) {
 			case IconType::Cube:
 			case IconType::Ufo:
 			case IconType::Jetpack: {
+				if (thumb->m_vertical) {
+					break;
+				}
 				if (action == MoveState::Middle) {
 					float speed = slider->getValue() - slider->m_fields->m_oldValue;
 					int sign = speed >= 0 ? 1 : -1;
@@ -398,6 +417,9 @@ class $modify(MySlider, Slider) {
 				break;
 			}
 			case IconType::Ball: {
+				if (thumb->m_vertical) {
+					break;
+				}
 				auto groove = slider->m_groove;
 				float scaleRatio = (groove) ? groove->getScaleX() / groove->getScaleY() : 1.f;
 				slider->m_fields->m_onMoveImage->setRotation(720.f * val * scaleRatio);
