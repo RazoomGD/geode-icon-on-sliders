@@ -1,3 +1,6 @@
+# 1.1.12
+- Fix mod not working on MacOS
+
 # 1.1.11
 - GD 2.2091 support
 

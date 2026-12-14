@@ -301,26 +301,27 @@ class $modify(MySlider, Slider) {
 		});
 	}
 
-
+#ifdef GEODE_IS_WINDOWS
 	// p2 - ???, p3 - groove texture, p4 - static thumb texture, p5 - selected thumb texture, p6 - scale
 	static Slider* create(CCNode *p0, SEL_MenuHandler p1, const char *p2, const char *p3, const char *p4, const char *p5, float p6) {
-		
-		// init was inlined in 2.2091 so hook create() now
-		// bool init(CCNode *p0, SEL_MenuHandler p1, const char *p2, const char *p3, const char *p4, const char *p5, float p6) {
-		// if (!Slider::init(p0, p1, p2, p3, p4, p5, p6)) return false;
-		
 		auto ret = modify_cast<MySlider*>(Slider::create(p0, p1, p2, p3, p4, p5, p6));
 		if (!ret) return nullptr;
-
-		if (!GLOBAL.m_settings.m_isEnabled) return ret;
-
+		auto slider = ret;
+#else
+	bool init(CCNode *p0, SEL_MenuHandler p1, const char *p2, const char *p3, const char *p4, const char *p5, float p6) {
+		if (!Slider::init(p0, p1, p2, p3, p4, p5, p6)) return false;
+		auto ret = true;
+		auto slider = this;
+#endif
+		if (GLOBAL.m_settings.m_isEnabled) return ret;
+		
 		if (GameManager::sharedState()->m_levelEditorLayer != nullptr) {
 			// we are in the editor now
 			if (p4 != 0) {
 				if (std::strcmp(p4, "sliderthumb.png") == 0) {
 					// this is trigger slider
 					if (GLOBAL.m_settings.m_affectTriggerSliders) {
-						ret->m_fields->m_isAffected = true;
+						slider->m_fields->m_isAffected = true;
 					}
 				} else if (std::strcmp(p4, "GJ_colorThumbBtn.png") == 0) {
 					// this is color slider
@@ -328,7 +329,7 @@ class $modify(MySlider, Slider) {
 				} else if (std::strcmp(p4, "GJ_moveBtn.png") == 0) {
 					// this is position slider
 					if (GLOBAL.m_settings.m_affectEditorSlider) {
-						ret->m_fields->m_isAffected = true;
+						slider->m_fields->m_isAffected = true;
 					}
 				} else {
 					// what!?
@@ -336,26 +337,27 @@ class $modify(MySlider, Slider) {
 			}
 		} else {
 			// we are not in the editor now
-			ret->m_fields->m_isAffected = true;
+			slider->m_fields->m_isAffected = true;
 		}
-
-		if (ret->m_fields->m_isAffected) {
-			ret->upgradeSlider();
+	
+		if (slider->m_fields->m_isAffected) {
+			slider->upgradeSlider();
 			if (GLOBAL.m_settings.m_fixSquishedSliders) {
-				ret->fixSliderIfSquashed(p3);
+				slider->fixSliderIfSquashed(p3);
 			}
 		}
-
+	
 		// replace selector if this slider needs to be animated
-		if (GLOBAL.m_settings.m_animated && ret->m_fields->m_isAffected) {
-			auto thumb = ret->getThumb();
-			auto sliderInfo = new SliderInfo(thumb->m_pfnSelector, ret);
+		if (GLOBAL.m_settings.m_animated && slider->m_fields->m_isAffected) {
+			auto thumb = slider->getThumb();
+			auto sliderInfo = new SliderInfo(thumb->m_pfnSelector, slider);
 			thumb->setUserObject(USER_OBJ_ID, sliderInfo);
 			thumb->m_pfnSelector = menu_selector(MySlider::onMoveAnimate);
 		}
-		
+
 		return ret;
 	}
+
 
 	// this is called on initial slider setup or when something changes slider value
 	$override
