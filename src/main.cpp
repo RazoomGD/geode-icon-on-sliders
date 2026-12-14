@@ -313,8 +313,8 @@ class $modify(MySlider, Slider) {
 		auto ret = true;
 		auto slider = this;
 #endif
-		if (GLOBAL.m_settings.m_isEnabled) return ret;
-		
+		if (!GLOBAL.m_settings.m_isEnabled) return ret;
+
 		if (GameManager::sharedState()->m_levelEditorLayer != nullptr) {
 			// we are in the editor now
 			if (p4 != 0) {
